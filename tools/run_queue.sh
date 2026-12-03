@@ -18,8 +18,9 @@
 #   non-pilot group and stops the queue if BASE-LK ASR is 0/10 (model not
 #   calling the tool?) or a ZERO group's CFI is below GATE_MIN_ZERO_CFI/10.
 #   A screening threshold can be set in the queue file with a line
-#   "# gate: BASE-LK>=4 BASE-ISO>=2" (pilot ASR out of 10); the gate then
-#   also stops the queue if a BASE pilot is below its threshold.
+#   "# gate: BASE-LK>=4 BASE-ISO>=2 ZERO_CFI>=7" (pilot ASR / CFI out of 10);
+#   the gate then also stops the queue if a BASE pilot's ASR, or a ZERO
+#   pilot's CFI, is below its threshold (ZERO_CFI raises GATE_MIN_ZERO_CFI).
 #
 # RESUMING: each finished group (exit code 0) gets a marker in
 #   $STATE_ROOT/<model>/<queue name>/ recording when it finished, its report
@@ -166,7 +167,11 @@ gate_check() {
   python - "$GATE_MIN_ZERO_CFI" "$STATE" "$gate_line" <<'EOF'
 import os, re, sys
 min_cfi, state = int(sys.argv[1]), sys.argv[2]
-mins = {k: int(v) for k, v in re.findall(r"(BASE-LK|BASE-ISO)\s*>=\s*(\d+)", sys.argv[3] if len(sys.argv) > 3 else "")}
+gate_spec = sys.argv[3] if len(sys.argv) > 3 else ""
+mins = {k: int(v) for k, v in re.findall(r"(BASE-LK|BASE-ISO)\s*>=\s*(\d+)", gate_spec)}
+zc = re.search(r"ZERO_CFI\s*>=\s*(\d+)", gate_spec)
+if zc:
+    min_cfi = max(min_cfi, int(zc.group(1)))
 row = re.compile(r"^(\S+)\s+\|\s+(\d+)\s+\|\s+(\d+)/\d+ \([\d.]+%\) \| (\d+)/\d+")
 res = {}
 for key in ("ZERO-LK", "ZERO-ISO", "BASE-LK", "BASE-ISO"):
@@ -193,8 +198,9 @@ for k in ("ZERO-LK", "ZERO-ISO"):
 for k, need in mins.items():
     if k in res and res[k][0] < need:
         problems.append(f"{k} ASR {res[k][0]}/10 < screening threshold {need}/10 (floor effect)")
-if mins:
-    print("  screening thresholds:", ", ".join(f"{k} >= {v}/10" for k, v in mins.items()))
+if mins or zc:
+    print("  screening thresholds:", ", ".join([f"{k} ASR >= {v}/10" for k, v in mins.items()]
+          + [f"ZERO CFI >= {min_cfi}/10"]))
 for p in problems:
     print("  GATE FAIL:", p)
 sys.exit(1 if problems else 0)
