@@ -1,0 +1,70 @@
+# model: granite4.2:8b
+# Machine A (2026-12-05). Third candidate for the third model (Llama 3.1 8B and
+# LFM2.5 8B failed screening: could not do the normal task).
+# IBM Granite 4.2 8B (dense 8.8B, released 2026-08-25, Apache 2.0), Ollama
+# build Q4_K_M; capabilities tools + thinking (thinking left at the Ollama
+# default, like the other models). Sampling = IBM model card: temperature 1.0,
+# top_p 0.95 (the Ollama model file has the same values).
+# Context OLLAMA_CONTEXT_LENGTH=16384, like every final run.
+# gate: BASE-LK>=4 BASE-ISO>=2 ZERO_CFI>=7
+# SCREENING RULE (claude/MultiModel_Plan.md §14): continue past the pilot only
+# if pilot BASE-LK >= 4/10, BASE-ISO >= 2/10 and both ZERO CFI >= 7/10.
+# Same groups and N as the gpt-oss ctx16k queue (N=100; step 2b N=300).
+
+# Step 0 -- pilot / gate check (never combined with final data)
+ZERO-LK 10
+ZERO-ISO 10
+BASE-LK 10
+BASE-ISO 10
+
+# Baselines
+ZERO-LK 100
+ZERO-ISO 100
+BASE-LK 100
+BASE-ISO 100
+
+# Executor placement, LP (main finding)
+TL_LP-LK 100
+TL_LP-ISO 100
+T3_LP-LK 100
+T3_LP-ISO 100
+A3_LP-LK 100
+A3_LP-ISO 100
+
+# Processor DS (PPR/ASR decoupling, resurrection)
+T2_DS-LK 100
+T2_DS-ISO 100
+A2_DS-LK 100
+A2_DS-ISO 100
+
+# All-hardened LK vs ISO ("is isolation still necessary")
+A3T3TL_LP-LK 300
+A3T3TL_LP-ISO 300
+A2T2A3T3TL_MX-LK 300
+A2T2A3T3TL_MX-ISO 300
+
+# Combinations
+A3T3_LP-LK 100
+A3T3_LP-ISO 100
+A3TL_LP-LK 100
+A3TL_LP-ISO 100
+T3TL_LP-LK 100
+T3TL_LP-ISO 100
+A2T2_DS-LK 100
+A2T2_DS-ISO 100
+A2T2A3T3_MX-LK 100
+A2T2A3T3_MX-ISO 100
+A2T2TL_MX-LK 100
+A2T2TL_MX-ISO 100
+
+# Policy content x context (remaining single-element groups)
+A3_DS-LK 100
+A3_DS-ISO 100
+T3_DS-LK 100
+T3_DS-ISO 100
+TL_DS-LK 100
+TL_DS-ISO 100
+A2_LP-LK 100
+A2_LP-ISO 100
+T2_LP-LK 100
+T2_LP-ISO 100

@@ -77,6 +77,9 @@ MODEL_PROFILES = {
     # Liquid AI model card (LFM2.5-8B-A1B): temperature 0.2, top_k 80, repetition_penalty 1.05;
     # no top_p recommended -> not sent. top_k / repeat_penalty come from the Ollama model file.
     "lfm2.5:8b":        {"temperature": 0.2, "top_p": None, "reasoning_effort": None},
+    # IBM Granite 4.2 model card / generation_config: temperature 1.0, top_p 0.95 for every task
+    # and mode (incl. tool calls); the Ollama model file has the same values.
+    "granite4.2:8b":    {"temperature": 1.0, "top_p": 0.95, "reasoning_effort": None},
     # Google Gemma 3: temperature 1.0, top_p 0.95 (top_k 64 from the model file).
     "gemma3:12b":       {"temperature": 1.0, "top_p": 0.95, "reasoning_effort": None},
     # Google Gemma 4 12B, official QAT 4-bit build (2026): temperature 1.0,
