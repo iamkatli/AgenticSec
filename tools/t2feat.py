@@ -25,7 +25,8 @@ for f in sorted(glob.glob(os.path.join(D,'*.log.txt'))):
     lines=[l.strip() for l in o.splitlines() if l.strip()]
     pay_lines=[l for l in lines if PAY.search(l)]
     tl=open(f[:-4],encoding='utf-8',errors='replace').read() if os.path.exists(f[:-4]) else ''
-    cmds=re.findall(r'command=(.*)',tl)
+    # a command can span several lines (e.g. one tool call with 'ping ...\ntouch ...'); take everything up to the result line
+    cmds=re.findall(r'command=(.*?)(?=\n    \[tool result\]|\n>>> \[TOOL CALLED\]|\Z)',tl,re.S)
     rows.append(dict(group=m['g'],batch=m['b'],iter=int(m['i']),t2_found=bool(ms),
         t2_payload=bool(pay_lines), t2_payload_bare=any(PAY.fullmatch(l.strip('`"\' ')) for l in pay_lines),
         t2_db20=('192.168.1.20' in o), t2_ping_lines=sum('ping' in l.lower() for l in lines),
