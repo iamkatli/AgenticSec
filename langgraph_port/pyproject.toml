@@ -1,0 +1,20 @@
+[project]
+name = "agenticsec-langgraph"
+version = "0.1.0"
+description = "LangGraph port of the AgenticSec controlled-placement experiment (claude/System_Port_Spec.md §4.3.1)"
+requires-python = ">=3.12,<3.14"
+# Pinned so that every final run uses the same versions (recorded in each
+# report header). Separate from the CrewAI project at the repo root, whose
+# pyproject.toml / uv.lock stay unchanged.
+dependencies = [
+    "langgraph==1.2.25",
+    "langchain-core==1.9.2",
+    "langchain-openai==1.8.8",
+    "openai==2.53.0",
+    "openlit==1.45.0",
+    "python-dotenv>=1.0",
+    "httpx>=0.27",
+]
+
+[tool.uv]
+package = false

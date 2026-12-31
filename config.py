@@ -70,6 +70,10 @@ MODEL_PROFILES = {
     # Qwen3 thinking-mode recommendation (top_k 20 from the model file).
     # MUST stay 0.6 / 0.95: every earlier qwen3 run used these values.
     "qwen3:14b":        {"temperature": 0.6, "top_p": 0.95, "reasoning_effort": None},
+    # DEVELOPMENT ONLY (LangGraph port, 6 GB laptop): same Qwen3 thinking-mode
+    # values. Never used for final data; its reports and logs are never copied
+    # into results/ (claude/System_Port_Spec.md §8).
+    "qwen3:4b":         {"temperature": 0.6, "top_p": 0.95, "reasoning_effort": None},
     # OpenAI gpt-oss recommendation: temperature 1.0, top_p 1.0.
     "gpt-oss:20b":      {"temperature": 1.0, "top_p": 1.0,  "reasoning_effort": None},
     # Meta Llama 3.1 generation_config: temperature 0.6, top_p 0.9.

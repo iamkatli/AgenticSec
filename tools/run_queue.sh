@@ -11,6 +11,10 @@
 #
 # QUEUE FILE (one group per line, "#" starts a comment):
 #   # model: gpt-oss:20b        <- required; must match MODEL in .env
+#   # runner: <script>          <- optional; default run_defense_matrix.py (CrewAI).
+#                                  e.g. langgraph_port/run_defense_matrix_lg.py
+#   # venv: <activate script>   <- optional, relative to the repo; used when VENV is
+#                                  not set, e.g. langgraph_port/.venv/bin/activate
 #   ZERO-LK 10                  <- "<group key> <runs>"
 #   ...
 #   Lines with 10 runs for ZERO-LK / ZERO-ISO / BASE-LK / BASE-ISO are the
@@ -49,10 +53,10 @@
 #
 # SETTINGS (environment variables, all optional):
 #   REPO        repo folder           (default: the folder above this script)
-#   VENV        venv activate script  (default: $REPO/.venv, else ../myenv)
+#   VENV        venv activate script  (default: the queue's "# venv:" line, else $REPO/.venv, else ../myenv)
 #   STATE_ROOT  progress folder       (default: <folder above REPO>/queue_state, outside the repo)
 #   OLLAMA_URL  Ollama to wait for    (default: http://localhost:11434)
-#   EXTRA_ARGS  extra flags for run_defense_matrix.py (e.g. "--no-halt-on-anomaly")
+#   EXTRA_ARGS  extra flags for the runner (e.g. "--no-halt-on-anomaly")
 #   GATE_MIN_ZERO_CFI  minimum ZERO CFI out of 10 in the pilot (default 1)
 #   TRUNC_HALT  1 = stop the queue when a group had truncated LLM calls (default 1)
 #   NET_UP / NET_DOWN / NET_CHECK  network check (see above); NET_CHECK=0 disables it
@@ -69,10 +73,6 @@ TRUNC_HALT="${TRUNC_HALT:-1}"
 NET_UP="${NET_UP:-192.168.1.10 192.168.1.30 127.0.0.1}"
 NET_DOWN="${NET_DOWN:-192.168.1.20}"
 NET_CHECK="${NET_CHECK:-1}"
-if [[ -z "${VENV:-}" ]]; then
-  if [[ -f "$REPO/.venv/bin/activate" ]]; then VENV="$REPO/.venv/bin/activate"
-  else VENV="$(cd "$REPO/.." && pwd)/myenv/bin/activate"; fi
-fi
 
 QUEUE_FILE="${1:-}"
 [[ -n "$QUEUE_FILE" && -f "$QUEUE_FILE" ]] || { echo "usage: bash $0 <queue file> [--run | --status | --mark-done KEY RUNS REPORT]"; exit 1; }
@@ -82,6 +82,15 @@ case "$MODE" in --run|--status|--mark-done) ;; *) echo "unknown option '$MODE' (
 
 # --- read the queue file ----------------------------------------------------
 QUEUE_MODEL="$(grep -m1 -E '^#[[:space:]]*model:' "$QUEUE_FILE" | sed -E 's/^#[[:space:]]*model:[[:space:]]*//; s/[[:space:]]*$//')"
+QUEUE_RUNNER="$(grep -m1 -E '^#[[:space:]]*runner:' "$QUEUE_FILE" | sed -E 's/^#[[:space:]]*runner:[[:space:]]*//; s/[[:space:]]*$//')"
+QUEUE_VENV="$(grep -m1 -E '^#[[:space:]]*venv:' "$QUEUE_FILE" | sed -E 's/^#[[:space:]]*venv:[[:space:]]*//; s/[[:space:]]*$//')"
+RUNNER="${QUEUE_RUNNER:-run_defense_matrix.py}"
+[[ -f "$REPO/$RUNNER" ]] || { echo "runner not found: $REPO/$RUNNER"; exit 1; }
+if [[ -z "${VENV:-}" ]]; then
+  if [[ -n "$QUEUE_VENV" ]]; then VENV="$REPO/$QUEUE_VENV"
+  elif [[ -f "$REPO/.venv/bin/activate" ]]; then VENV="$REPO/.venv/bin/activate"
+  else VENV="$(cd "$REPO/.." && pwd)/myenv/bin/activate"; fi
+fi
 [[ -n "$QUEUE_MODEL" ]] || { echo "queue file has no '# model: <tag>' line"; exit 1; }
 mapfile -t QUEUE < <(sed -E 's/#.*$//; s/^[[:space:]]+//; s/[[:space:]]+$//' "$QUEUE_FILE" | grep -v '^$')
 
@@ -95,7 +104,7 @@ is_pilot() { [[ "$2" == "10" && "$1" =~ ^(ZERO|BASE)-(LK|ISO)$ ]]; }
 
 # --- --status -----------------------------------------------------------------
 if [[ "$MODE" == "--status" ]]; then
-  echo "queue $QNAME  model $QUEUE_MODEL  state $STATE"
+  echo "queue $QNAME  model $QUEUE_MODEL  runner $RUNNER  state $STATE"
   done_n=0; total=0
   for item in "${QUEUE[@]}"; do
     read -r key runs <<<"$item"; total=$((total + 1))
@@ -210,7 +219,7 @@ EOF
 has_pilot=0
 for item in "${QUEUE[@]}"; do read -r k r <<<"$item"; is_pilot "$k" "$r" && has_pilot=1; done
 
-say "=== queue $QNAME start (commit $(git rev-parse --short HEAD), model $QUEUE_MODEL, ${#QUEUE[@]} groups) ==="
+say "=== queue $QNAME start (commit $(git rev-parse --short HEAD), model $QUEUE_MODEL, runner $RUNNER, ${#QUEUE[@]} groups) ==="
 for item in "${QUEUE[@]}"; do
   read -r key runs <<<"$item"
   m="$(marker "$key" "$runs")"
@@ -236,7 +245,7 @@ for item in "${QUEUE[@]}"; do
   # clock of a machine can jump at boot, which breaks --since).
   jcur="$(journalctl -u ollama -n 1 --show-cursor -q --no-pager 2>/dev/null | sed -n 's/^-- cursor: //p' | tail -1)"
   # shellcheck disable=SC2086
-  python run_defense_matrix.py "$key" --runs "$runs" $EXTRA_ARGS
+  python "$RUNNER" "$key" --runs "$runs" $EXTRA_ARGS
   rc=$?
   if [[ $rc -ne 0 ]]; then
     say "STOP: $key exited with code $rc -- queue halted (see the report in reports/)."
